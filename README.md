@@ -1,138 +1,120 @@
-# BADASS — BGP At Doors of Autonomous Systems is Simple
+# BADASS
 
-Network lab for the 42 *BADASS* subject: GNS3 + Docker, a VXLAN, and a small
-BGP EVPN data centre.
+*BGP At Doors of Autonomous Systems is Simple* — three network labs in GNS3,
+all built from the same two Docker images, inside a VM that builds itself.
 
-The whole environment is described in code. There is no "install Ubuntu in
-VirtualBox, click next, remember what you did" step:
+## Start here
 
-```sh
-make up        # builds the VM and opens a VirtualBox window with GNS3 running
-```
-
----
-
-## What `make up` gives you
-
-A VirtualBox VM (`bento/ubuntu-22.04`, 4 vCPU / 4 GB) that boots straight into
-an XFCE desktop with **GNS3 already open**, and inside it:
+Run these in this folder, on your machine:
 
 | | |
 |---|---|
-| Docker engine | the backend GNS3 builds its nodes from |
-| `badass/host:latest` | image 1 — alpine (= busybox), no IP by default |
-| `badass/router:latest` | image 2 — alpine + FRRouting: `zebra`, `bgpd`, `ospfd`, `isisd` |
-| GNS3 templates | *badass host* and *badass router*, ready in the device list |
-| GNS3 project **P1** | already contains `host_pzinurov-1` and `routeur_pzinurov` |
-| `/badass` | this repository, shared with your host — edit configs here |
+| `make up` | starts the VM and opens GNS3 on P3, already made: its nodes start and configure themselves |
+| `make rebuild` | rebuilds P1, P2, P2-multicast and P3 from the node files, then opens GNS3 — after you edit a node file |
+| `make destroy` | shuts the VM down cleanly, then deletes it |
+| `make test` | checks the part open in GNS3 — see *Checking a part* |
 
-The subject requires the project to be done **inside a VM**; it is. The VM is
-just reproducible instead of hand-made.
+To go to another part: *File → Open project* → `P1`, `P2` or `P2-multicast`
+(P2 with the multicast files) → its `.gns3` file.
 
-### Host-side commands
+The first `make up` builds the VM: about 20 minutes. When you are done, close
+the VM's window; it shuts down cleanly. After `make destroy`, the next
+`make up` builds a new VM. Everything in this folder stays, including
+`share/`; what was only inside the VM is gone.
 
-```sh
-make up          # build + boot (first run downloads ~700 MB and takes a while)
-make gui         # re-open the VM window
-make ssh         # shell in the VM
-make p1          # run the part 1 checks, no GUI needed
-make halt        # stop   /   make destroy   to throw it away
-```
+Each node carries a copy of its own file from `P1/`, `P2/` or `P3/` and runs it when
+it starts — the very file you would paste by hand. The projects are built
+from those files once, when the VM is made; after that `make up` opens them
+as they are: it builds only a project that is missing, and leaves the
+others untouched. After you edit a node
+file, quit GNS3 (*File → Quit*) and run `make rebuild` to see the edit. A
+rebuild keeps the old projects until the new ones are all built: if it
+fails, the old ones are put back.
 
----
-
-## Two ways to run a part
-
-**1. GNS3 (the deliverable).** Open the `P1` project, press ▶. Each node runs
-its own committed configuration file at start-up, so the topology comes up
-configured. Right-click → *Console* to get a shell.
-
-**2. The headless lab (the fast loop).** The same images and the *same*
-configuration files, wired with plain `veth` pairs instead of ubridge:
-
-```sh
-vagrant ssh
-sudo /badass/lab/run.sh test p1     # build it, then check it
-sudo /badass/lab/run.sh shell routeur_pzinurov
-sudo /badass/lab/run.sh down
-```
-
-This is what keeps the project honest: a part is "done" when `run.sh test`
-goes green, not when the canvas looks right.
-
----
-
-## Layout
+## How the three parts fit together
 
 ```
-Vagrantfile          the VM
-provision/           how the VM is built, step by step
-images/host/         image 1  (busybox end device)
-images/router/       image 2  (FRR router / VTEP)
-lab/                 headless topology builder + checks
-tools/gns3gen.py     generates GNS3 templates and project files
-P1/ P2/ P3/          one commented configuration file per piece of equipment
+P1  build two images: a host and a router ──► every node of P2 and P3 is one of them
+P2  a VXLAN between two routers          ─┐
+P3  the same VXLAN, driven by BGP EVPN   ◄┘   same VNI 10, vxlan10, br0
 ```
 
-The per-equipment files in `P1/`, `P2/` and `P3/` are the real thing: they are
-baked into the images, executed by the GNS3 nodes *and* by the headless lab.
-They are not documentation written after the fact.
+- **P1 is the foundation.** It produces the images — *"your images will be
+  used throughout this project"*. P1's only file, `routeur_pzinurov`, gives
+  bgpd, ospfd and isisd a minimal configuration — no address.
+- **P2 and P3 are separate GNS3 projects**, not edits of each other. Each has
+  its own topology (P2: two routers and a switch, P3: a spine and three
+  leaves), so you build a new project for each.
+- **P3 builds on P2's idea.** It is the same tunnel: VNI 10, `vxlan10`,
+  `br0`. What changes is how a router finds the others. In P2 you write the
+  peer by hand (static) or flood through a multicast group. In P3, BGP EVPN
+  tells each router which MAC address is behind which router. The routing
+  daemons the router image must run in P1 (bgpd, ospfd) sit idle in P2 and
+  are only put to work in P3.
 
----
+## Building a part yourself
 
-## Addressing
+1. **Open a new project**: in GNS3, *File → New blank project*, named e.g.
+   `my-P2`. Not `P1`, `P2` or `P3`: those are the made ones, rebuilt — and
+   your changes in them lost — at every `make rebuild`.
+2. **Build the topology** — `P1/README.md` covers the GNS3 basics,
+   `P2/` and `P3/README.md` list the nodes and every link.
+3. **Start it**: ▶ *Start/Resume all nodes*.
+4. **Configure the nodes**: every node has a file named after it in `P2/` or
+   `P3/` with the exact commands for that node. Double-click the node for its
+   console and paste its file.
+5. **Check**: the commands under *What to show* in the part's README.
+6. **Save**: ■ *Stop all nodes*, then *File → Export portable project* into
+   `/badass/P2/P2.gns3project` (and so on) — that is the subject's deliverable.
 
-All equipment names carry the login, as the subject requires (`pzinurov`;
-change `LOGIN` in `lab/env.sh` and regenerate).
+A node's file is meant for a freshly started node: to start over, stop and
+start the nodes — that wipes their network setup.
 
-**P1** — one host, one router, no link.
-`routeur_pzinurov` runs BGP AS 65001, OSPF and IS-IS area `49.0001`, all with
-router-id `1.1.1.254`. No interface address: *"No IP address should be
-configured by default."*
+## Checking a part
 
-**P2** — VXLAN **VNI 10**, bridge `br0`, device `vxlan10`, UDP 4789.
+Open the part in GNS3, then on your machine:
+
+```
+make test            # the part is guessed from the running nodes
+make test P=p2       # or named: p1, p2, p3
+```
+
+`scripts/check.sh` runs commands inside the nodes and compares the answers
+with what the part must show: daemons and no address (P1); VNI 10, the peer or
+group, ping both ways and remote MACs learned (P2, static or multicast); OSPF
+and BGP up, type 3 and type 2 routes, ping between every two hosts, both ways
+(P3). It only looks — it never configures anything — so what passes is what
+the evaluator sees. It waits up to a minute for OSPF and BGP; it exits
+non-zero on any failure. Packet captures and the step-by-step EVPN demo stay
+manual.
+
+## What's where
 
 | | |
 |---|---|
-| underlay | `10.1.1.0/24` — `routeur_pzinurov-1` `.1`, `routeur_pzinurov-2` `.2`, through `Switch_pzinurov` |
-| overlay | `30.1.1.0/24` — `host_pzinurov-1` `.1`, `host_pzinurov-2` `.2` |
-| static mode | `*_s` configs — `remote 10.1.1.x` |
-| multicast mode | `*_g` configs — `group 239.1.1.1` |
+| `Vagrantfile`, `provision.sh` | the VM: Ubuntu, XFCE, Docker, GNS3 — `vagrant destroy` deletes it, the next `make` builds it again |
+| `P1/host/`, `P1/router/` | the two Dockerfiles |
+| `P2/`, `P3/` | one file per node, named after it, and a README with the manual steps |
+| `scripts/gns3-open.sh` | opens GNS3, building only the missing projects — what `make up` runs (`--rebuild`: `make rebuild`) |
+| `scripts/ready.py` | builds the fully made projects from the node files |
+| `scripts/check.sh` | the checks — what `make test` runs |
+| `share/` | `/share` in the VM: a drop box for exports, captures, screenshots |
 
-**P3** — BGP EVPN, AS 1 (iBGP), `_pzinurov-1` is the route reflector.
+Inside the VM this repository is `/badass`, and edits on either side show up
+on the other at once. In the VM, the *Applications* menu's GNS3 does the
+same as `make up`. Copy-paste between your machine and the VM is
+switched on; if it ever misbehaves, copy from inside the VM instead.
 
-| | |
-|---|---|
-| loopbacks | `1.1.1.1` (RR) … `1.1.1.4`, advertised by OSPF area 0 |
-| p2p links | `10.1.1.0/30`, `10.1.1.4/30`, `10.1.1.8/30` |
-| overlay | `20.1.1.0/24` on VNI 10, `host_pzinurov-1..3` = `.1 .2 .3` |
-| VTEP source | the loopback — the tunnel survives any underlay reroute |
+## When something goes wrong
 
----
-
-## Status
-
-| part | state |
-|---|---|
-| **P1** | **done and verified** — images build, GNS3 templates + project generated, nodes boot and self-configure inside GNS3, `run.sh test p1` is 20/20 |
-| P2 | configuration files written and commented, topology builder ready; not verified yet |
-| P3 | configuration files written and commented, topology builder ready; not verified yet |
-
-`sudo /badass/lab/run.sh up p2` (or `p2m`, `p3`) brings those topologies up for
-hand inspection. Their automated checks, the GNS3 projects and the
-`.gns3project` exports are the next step.
-
-### Notes from building it
-
-Three things that cost real time and are worth remembering:
-
-* **FRR 10 needs `mgmtd`.** Since FRR 9/10 the `interface … / ip address …`
-  configuration is owned by `mgmtd`, not `zebra`. Without it every interface
-  address in `frr.conf` is silently dropped — `vtysh -b` reports success and
-  the address simply never appears. `images/router/daemons` starts it first.
-* **busybox `pgrep -x` matches the whole command line**, not the process name,
-  so `pgrep -x zebra` never matches `/usr/lib/frr/zebra -d …`. The image uses
-  `pidof` instead.
-* **GNS3 validates `container_id`** as a real docker id, so a node with
-  `"container_id": ""` is rejected with a schema error at project open.
-  `tools/gns3gen.py` omits the key.
+- **"GNS3 did not start"** — `make` waits until GNS3 is really up, and
+  retries once if it dies while starting. If it still fails, the reason is in
+  `~/.cache/gns3-open.log` in the VM: run the command again, and keep that
+  file if it happens twice.
+- **The export is a 0-byte file** — stop the nodes first. GNS3 creates the
+  file, *then* refuses to export a running project.
+- **A console does not open** — *Edit → Preferences → General → Console
+  applications* must use xfce4-terminal. GNS3 never picks it by itself.
+- **P3 does not work right after configuring** — wait a few seconds: BGP
+  can only start once OSPF has found the loopbacks. The links between
+  routers are OSPF point-to-point, so there is no 40 s DR election.

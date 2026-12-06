@@ -1,53 +1,30 @@
-# ===========================================================================
-#  BADASS - everything is driven from here.
+# BADASS - run from this folder on your machine.
 #
-#  On the host (where the Vagrantfile is):
-#      make up          build/boot the VM, a VirtualBox window opens on GNS3
-#      make gui         re-open the VM window
-#      make ssh         shell inside the VM
-#      make p1          run the part 1 checks inside the VM (no GUI needed)
-#      make halt        / make destroy
+#   make up        start the VM (the first time: build it, ~20 min) and open
+#                  GNS3 on P3, fully made; other parts: File > Open project
+#   make rebuild   rebuild P1, P2, P2-multicast and P3 from the node files,
+#                  then open GNS3 - after editing a node file (quit GNS3 first)
+#   make halt      shut the VM down cleanly
+#   make destroy   shut the VM down cleanly, then delete it
+#   make test      check the part open in GNS3 (or: make test P=p2)
 #
-#  Inside the VM you can call the lab directly:
-#      sudo /badass/lab/run.sh test p1
-# ===========================================================================
-VM      ?= badass
-VAGRANT ?= vagrant
-
-.PHONY: up gui ssh halt destroy reload provision images p1 lab-down ps clean
+# Closing the VM's window also shuts it down cleanly.
 
 up:
-	$(VAGRANT) up
+	vagrant up
+	vagrant ssh -c /badass/scripts/gns3-open.sh
 
-gui:
-	VBoxManage startvm $(VM) --type gui
-
-ssh:
-	$(VAGRANT) ssh
+rebuild:
+	vagrant up
+	vagrant ssh -c '/badass/scripts/gns3-open.sh --rebuild'
 
 halt:
-	$(VAGRANT) halt
+	vagrant halt
 
-destroy:
-	$(VAGRANT) destroy -f
+destroy: halt
+	vagrant destroy -f
 
-reload:
-	$(VAGRANT) reload --provision
+test:
+	vagrant ssh -c '/badass/scripts/check.sh $(P)'
 
-## rebuild only the docker images inside the VM
-images:
-	$(VAGRANT) provision --provision-with images
-
-## re-register GNS3 templates + the P1 project inside the VM
-gns3-project:
-	$(VAGRANT) provision --provision-with p1
-
-## ---------------------------------------------------------------- the lab --
-p1:
-	$(VAGRANT) ssh -c 'sudo /badass/lab/run.sh test p1'
-
-ps:
-	$(VAGRANT) ssh -c 'sudo /badass/lab/run.sh ps'
-
-lab-down:
-	$(VAGRANT) ssh -c 'sudo /badass/lab/run.sh down'
+.PHONY: up rebuild halt destroy test
