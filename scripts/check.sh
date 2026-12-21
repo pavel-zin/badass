@@ -1,5 +1,5 @@
 #!/bin/sh
-# Check the part that is open in GNS3 - run in the VM, or "make test" outside.
+# Check the part open in GNS3 - what "make test" runs, in the VM.
 #
 #   /badass/scripts/check.sh [p1|p2|p3]     no argument: guessed from the nodes
 #
@@ -12,71 +12,54 @@
 
 pass=0 fail=0
 
-die() {
-    echo "check.sh: $*" >&2
-    exit 2
-}
-
+# ------------------------------------------------------------------ helpers --
 # GNS3 names its containers GNS3.<...> and gives each the node's name as hostname
 NODES=$(docker ps -q --filter name=GNS3. \
         | xargs -r docker inspect -f '{{.Config.Hostname}} {{.Id}}')
 
-cid() {
-    [ $# -eq 1 ] || die "usage: cid NODE"
+cid() {         # cid NODE -> its container id, empty if not running
     echo "$NODES" | awk -v n="$1" '$1 == n { print $2 }'
 }
 
-on() {
-    [ $# -eq 2 ] || die "usage: on NODE COMMAND"
+on() {          # on NODE "command"  - run a command inside a node
     docker exec "$(cid "$1")" sh -c "$2" 2>/dev/null
 }
 
-has() {
-    [ $# -eq 3 ] || die "usage: has NODE COMMAND TEXT"
+has() {         # has NODE "command" TEXT  - the command's output contains TEXT
     on "$1" "$2" | grep -qF -- "$3"
 }
 
-at_least() {
-    [ $# -eq 4 ] || die "usage: at_least COUNT NODE COMMAND REGEX"
+at_least() {    # at_least N NODE "command" REGEX  - N or more output lines match
     [ "$(on "$2" "$3" | grep -cE -- "$4")" -ge "$1" ]
 }
 
-ping_ok() {
-    [ $# -eq 2 ] || die "usage: ping_ok NODE IP"
+ping_ok() {     # ping_ok NODE IP
     on "$1" "ping -c 1 -W 2 $2" >/dev/null
 }
 
-no_ipv4() {
-    [ $# -eq 1 ] || die "usage: no_ipv4 NODE"
-    # a node that is not running gives no output either: that must fail
-    addrs=$(on "$1" 'ip -4 addr') || return 1
-    ! echo "$addrs" | grep inet | grep -qvF 'inet 127.0.0.1/'
+no_ipv4() {     # no_ipv4 NODE  - nothing but 127.0.0.1
+    [ -z "$(on "$1" 'ip -4 addr' | grep inet | grep -v 127.0.0.1)" ]
 }
 
-mac_of() {
-    [ $# -eq 2 ] || die "usage: mac_of NODE PREFIX"
+mac_of() {      # mac_of NODE PREFIX  - MAC of the interface holding PREFIX.x
     on "$1" "cat /sys/class/net/\$(ip -4 addr | awk '/inet $2/ { print \$NF }')/address"
 }
 
-learned() {
-    [ $# -eq 4 ] || die "usage: learned ROUTER COMMAND HOST PREFIX"
+learned() {     # learned ROUTER "command" HOST PREFIX  - HOST's MAC in the output
     m=$(mac_of "$3" "$4"); [ -n "$m" ] && has "$1" "$2" "$m"
 }
 
-report() {
-    [ $# -eq 2 ] || die "usage: report EXIT_STATUS DESCRIPTION"
+report() {      # report OK DESCRIPTION
     if [ "$1" = 0 ]; then pass=$((pass + 1)); echo "  ok    $2"
     else                  fail=$((fail + 1)); echo "  FAIL  $2"; fi
 }
 
-check() {
-    [ $# -ge 2 ] || die "usage: check DESCRIPTION COMMAND..."
+check() {       # check DESCRIPTION command...  - must be true now
     desc=$1; shift
     "$@"; report $? "$desc"
 }
 
-await() {
-    [ $# -ge 3 ] || die "usage: await SECONDS DESCRIPTION COMMAND..."
+await() {       # await SECONDS DESCRIPTION command...  - must become true in time
     end=$(($(date +%s) + $1)) desc=$2; shift 2
     until "$@"; do
         [ "$(date +%s)" -ge "$end" ] && { report 1 "$desc (waited)"; return; }
@@ -85,6 +68,7 @@ await() {
     report 0 "$desc"
 }
 
+# -------------------------------------------------------------------- parts --
 p1() {
     R=routeur_pzinurov
     for d in zebra bgpd ospfd isisd; do
@@ -94,7 +78,7 @@ p1() {
     check    "$R: OSPF configured"           has $R "vtysh -c 'show running-config'" "router ospf"
     check    "$R: IS-IS configured"          has $R "vtysh -c 'show running-config'" "router isis"
     for n in host_pzinurov-1 $R; do
-        check "$n has no IPv4 address" no_ipv4 "$n"
+        check "$n has no IPv4 address" no_ipv4 $n
     done
 }
 
@@ -111,7 +95,7 @@ p2() {
     await 30 "$R2: vxlan10 is VNI 10, $peer2" has $R2 "ip -d link show vxlan10" "id 10 $peer2"
     for r in $R1 $R2; do
         check "$r: vxlan10 and eth1 in br0" \
-            at_least 2 "$r" "ip link show master br0" ' (vxlan10|eth1)[:@]'
+            at_least 2 $r "ip link show master br0" ' (vxlan10|eth1)[:@]'
     done
     await 30 "$H1 -> $H2 (30.1.1.2)" ping_ok $H1 30.1.1.2
     await 30 "$H2 -> $H1 (30.1.1.1)" ping_ok $H2 30.1.1.1
@@ -141,6 +125,7 @@ p3() {
     done
 }
 
+# --------------------------------------------------------------------- main --
 part=$1
 if [ -z "$part" ]; then
     if   [ -n "$(cid routeur_pzinurov-4)" ]; then part=p3

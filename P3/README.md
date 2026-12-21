@@ -17,10 +17,11 @@ nothing is flooded or written by hand to find the other routers any more:
 
 - **Underlay — OSPF**, area 0: makes every loopback, 1.1.1.1 to 1.1.1.4,
   reachable. The tunnels run loopback to loopback.
-- **Overlay — BGP EVPN**, AS 1: each leaf has one session, to `routeur_pzinurov-1`,
-  which *reflects* what one leaf says to the others. Plain iBGP never passes a
-  route from one peer to another; a route reflector is allowed to, so no full
-  mesh is needed. It accepts leaves dynamically (`bgp listen range`).
+- **Overlay — BGP EVPN**, AS 1: each leaf has one session, to
+  `routeur_pzinurov-1`, which *reflects* what one leaf says to the others.
+  Plain iBGP never passes a route from one peer to another; a route reflector
+  is allowed to, so no full mesh is needed. It accepts leaves dynamically
+  (`bgp listen range`).
 - A leaf announces two kinds of routes:
   - **type 3** — "I am a VTEP for VNI 10", as soon as `vxlan10` exists. It
     tells the others where to send broadcasts.
@@ -28,20 +29,30 @@ nothing is flooded or written by hand to find the other routers any more:
     the others where to send frames for that MAC. That is why the tunnel is
     created with `nolearning`: MACs come from BGP, not from watching traffic.
 
-Each router's file has `ip` commands for the Linux side (addresses,
-`vxlan10`, `br0`), then a `vtysh` block for the routing protocols. The links
-between routers are OSPF *point-to-point*: two routers per link need no
-designated router, so OSPF skips its 40 s election. A host's
-file is just its address.
+The links between routers are OSPF *point-to-point*: two routers per link
+need no designated router, so OSPF skips its 40 s election.
 
-## Build it by hand in GNS3
+## Files
+
+| file | what it does |
+|---|---|
+| `routeur_pzinurov-1` | the spine: OSPF, and the BGP route reflector — no VXLAN, no host |
+| `routeur_pzinurov-2`, `-3`, `-4` | a leaf: `vxlan10` and `br0`, OSPF, one BGP session to the spine |
+| `host_pzinurov-1`, `-2`, `-3` | the host's address, 20.1.1.x |
+| `P3.gns3project` | the export |
+
+A router's file has `ip` commands for the Linux side (addresses, `vxlan10`,
+`br0`), then a `vtysh` block for the routing protocols.
+
+## Build it in GNS3
 
 GNS3 basics (templates, adding and renaming nodes): `P1/README.md`.
 
 1. *File → New blank project*, named e.g. `my-P3` — not `P3`, which
-   `make rebuild` rebuilds.
+   `make rebuild` replaces.
 2. Nodes: 4 × **badass router**, 3 × **badass host**.
-3. Rename: `routeur_pzinurov-1` … `routeur_pzinurov-4`, `host_pzinurov-1` … `host_pzinurov-3`.
+3. Rename: `routeur_pzinurov-1` … `routeur_pzinurov-4`, `host_pzinurov-1` …
+   `host_pzinurov-3`.
 4. Links (*Add a link*):
 
    | from | to |
@@ -57,12 +68,12 @@ Optional, to look like the subject's picture: with *Annotate → Draw an
 ellipse*, *Draw a rectangle* and *Add a note*, draw a red ellipse around the
 spine and the leaves with the note `OSPF` / `Lo + BGP`, a blue rectangle
 around the three leaves with the note `Leafs`, and the note `RR` beside
-`routeur_pzinurov-1`. A new shape is filled solid white and hides what is under it:
-right-click a shape → *Style*: *Fill color* with *Alpha channel* `0`, so
-the nodes show through, and the *Border color* red or blue. The
-fully made P3 has them drawn already.
+`routeur_pzinurov-1`. A new shape is filled solid white and hides what is
+under it: right-click a shape → *Style*: *Fill color* with *Alpha channel*
+`0`, so the nodes show through, and the *Border color* red or blue. The made
+P3 has them drawn already.
 
-## Configure — in the subject's order
+## Configure
 
 The subject shows the routes appearing step by step. To reproduce it:
 
@@ -75,7 +86,7 @@ The subject shows the routes appearing step by step. To reproduce it:
    MAC appears on every leaf.
 4. Same for the two other hosts. Now they can ping each other.
 
-To see it done instead: `make up` — it opens on P3.
+Already done in the made project: `make up` opens on it.
 
 ## What to show
 
@@ -92,12 +103,13 @@ routeur_pzinurov-4 / # vtysh -c "show evpn mac vni 10"   each MAC: local, or beh
 host_pzinurov-1 / # ping 20.1.1.2                 and 20.1.1.3
 ```
 
-**Wireshark:** capture the link `routeur_pzinurov-1` ↔ `routeur_pzinurov-2` and ping. You
-see ICMP inside VXLAN (VNI 10, UDP 4789) between the loopbacks — 1.1.1.2 and
-1.1.1.3 — mixed with OSPF Hellos to 224.0.0.5. The subject's screenshot uses
-interface addresses as tunnel ends instead; with loopbacks a tunnel survives
-an interface going down, as long as OSPF finds another way.
+**Wireshark:** capture the link `routeur_pzinurov-1` ↔ `routeur_pzinurov-2`
+and ping. You see ICMP inside VXLAN (VNI 10, UDP 4789) between the loopbacks
+— 1.1.1.2 and 1.1.1.3 — mixed with OSPF Hellos to 224.0.0.5. The subject's
+screenshot uses interface addresses as tunnel ends instead; with loopbacks a
+tunnel survives an interface going down, as long as OSPF finds another way.
 
 ## Save it
 
-■ → *File → Export portable project* → `/badass/P3/P3.gns3project`.
+■ *Stop all nodes*, then *File → Export portable project* →
+`/badass/P3/P3.gns3project`.
