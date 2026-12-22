@@ -1,13 +1,13 @@
-# BADASS - the project VM: Ubuntu 24.04, XFCE, Docker and GNS3.
+# BADASS: Ubuntu 24.04, XFCE, Docker and GNS3.
 #
-#   vagrant up          build and boot (make up does it for you)
+#   vagrant up          build and boot
 #   vagrant provision   re-run provision.sh
-#   vagrant destroy     delete the VM (make destroy shuts it down first)
+#   vagrant destroy     delete the VM
 Vagrant.configure("2") do |config|
   config.vm.box      = "bento/ubuntu-24.04"
   config.vm.hostname = "badass"
 
-  # this repository, inside the VM: the images and node files are read from it
+  # this repository, inside the VM
   config.vm.synced_folder ".", "/vagrant", disabled: true
   config.vm.synced_folder ".", "/badass"
 
@@ -18,8 +18,7 @@ Vagrant.configure("2") do |config|
     vb.cpus   = 4
     vb.customize ["modifyvm", :id, "--vram", "128", "--graphicscontroller", "vmsvga",
                   "--clipboard-mode", "bidirectional"]
-    # closing the window shuts the VM down cleanly instead of pulling the plug
-    # (a power-off in the middle of a write has already corrupted it once)
+    # closing the window shuts the VM down cleanly
     vb.customize ["setextradata", :id, "GUI/DefaultCloseAction", "Shutdown"]
   end
 

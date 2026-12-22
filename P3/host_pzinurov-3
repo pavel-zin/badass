@@ -1,9 +1,4 @@
-# host_pzinurov-3  -  end device of part 3, plugged into routeur_pzinurov-4
-#
-#     routeur_pzinurov-4 ---- eth0 host_pzinurov-3
-#
-# Just a flat network, 20.1.1.0/24, shared with the two other hosts through
-# the VXLAN. Its MAC address is what routeur_pzinurov-4 advertises in BGP (type 2).
+# host_pzinurov-3  -  end device
 
 set -e
 

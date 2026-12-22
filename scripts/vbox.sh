@@ -1,30 +1,21 @@
 #!/bin/sh
-# Keep VirtualBox and Vagrant in step - what make runs, on your machine.
+# Keep VirtualBox and Vagrant clean, in sync to avoid common running problems.
 #
 #   vbox.sh repair        before every vagrant command; deletes no VM
 #   vbox.sh repair --up   the same, then stop before a build if the name
 #                         badass is taken by a VM from another folder
 #   vbox.sh fclean        once Vagrant has deleted the VM it knows: delete
-#                         whatever else would stop the next make up
+#                         obstacles that would stop the next make up
 #
 # repair:
-#   - unregisters the VMs VirtualBox lists as inaccessible because their
-#     files are gone (a wiped /goinfre). Vagrant runs showvminfo on every VM,
-#     and on those it fails: E_ACCESSDENIED, "The object functionality is
-#     limited".
-#   - links .vagrant to this folder's VM. This folder is on sgoinfre, the same
-#     on every computer, but each computer has its own VirtualBox: after a
-#     make up on another one, .vagrant names a VM this one does not have, and
-#     Vagrant would build a new one - "A VirtualBox machine with the name
-#     'badass' already exists".
+#   - unregisters the VMs VirtualBox lists as inaccessible
+#   - links .vagrant to this folder's VM. To fix "A VirtualBox machine with the same
+#     name already exists".
 #
 # fclean deletes:
-#   - every VM named badass, whichever folder made it. Vagrant names the VM
-#     badass and gives up when the name is taken.
-#   - this folder's VM, if Vagrant could not delete it: inaccessible, or left
-#     half made by a make up that failed.
-#   - a badass folder left in VirtualBox's machine folder by a VM it no longer
-#     lists: the new VM's folder can not be renamed to it (VERR_ALREADY_EXISTS).
+#   - every VM named as the project
+#   - this folder's VM, if Vagrant could not delete it
+#   - a folder named as the project that's left in VirtualBox's folder without the actual VM
 
 cd "$(dirname "$0")/.." || exit 1
 idfile=.vagrant/machines/default/virtualbox/id

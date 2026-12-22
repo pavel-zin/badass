@@ -1,13 +1,11 @@
-# routeur_pzinurov-2  -  VXLAN endpoint (VTEP) of part 2, STATIC mode
+# routeur_pzinurov-2  -  VXLAN endpoint (VTEP), STATIC mode
 #
-#   host_pzinurov-2 --eth1-- routeur_pzinurov-2 --eth0-- Switch_pzinurov --eth0-- routeur_pzinurov-1
+# static:     remote 10.1.1.1     the peer is written manually
 #
 # eth0     underlay: the real network that carries the tunnel, 10.1.1.0/24
 # vxlan10  the tunnel, VXLAN id (VNI) 10, UDP port 4789
 # br0      a bridge that joins the host's port and the tunnel into one
-#          ethernet segment - this is what makes both hosts "neighbours"
-#
-# Static: the other end of the tunnel is written by hand ("remote").
+#          ethernet segment - makes them neighbours
 
 set -e
 

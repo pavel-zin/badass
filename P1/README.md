@@ -5,74 +5,33 @@
  image badass/host        image badass/router
 ```
 
-The two images every node of every part is made of:
+P1 provides the two images used by every node in P2 and P3.
 
-| image | what's in it |
+| image | content |
 |---|---|
-| `badass/host` | Alpine, which *is* busybox (`sh`, `ip`, `ping`…) |
-| `badass/router` | the official FRRouting image: zebra, **bgpd, ospfd, isisd** started at boot, and busybox |
+| `badass/host` | Alpine, which contains busybox (`sh`, `ip`, `ping`…) |
+| `badass/router` | FRRouting: zebra, the routing engines **bgpd, ospfd, isisd**, and busybox |
 
-Neither image configures an IP address — *"No IP address should be
-configured by default."* Each node of P2 and P3 gets its addresses from its
-own file there.
+Neither image sets an IP address: each node gets its addresses from its own
+file in P2 or P3. The VM builds both images when it is created.
 
 ## Files
 
-| file | what it does |
+| file | role |
 |---|---|
 | `host/Dockerfile` | the host image |
 | `router/Dockerfile` | the router image |
-| `routeur_pzinurov` | the router's file: one instance each of bgpd, ospfd and IS-IS, with a router-id and nothing else — the subject wants them *"active and configured"* |
-| `P1.gns3project` | the export |
+| `routeur_pzinurov` | configures bgpd, ospfd and IS-IS with only a router ID |
+| `P1.gns3project` | the GNS3 export |
 
-The host has no file: there is nothing to configure on it.
+The host has no configuration file.
 
-Building the VM builds both images. After editing a Dockerfile, rebuild its
-image in the VM's terminal — `docker build -t badass/router /badass/P1/router`
-or `docker build -t badass/host /badass/P1/host` — then close and reopen the
-GNS3 project: GNS3 creates a node's container from the image when the project
-opens.
-
-## Build it in GNS3
-
-These are the GNS3 basics; P2 and P3 reuse them.
-
-**The templates** are already registered: *Edit → Preferences → Docker
-containers* lists *badass host* and *badass router*. To make one yourself:
-*New* → *Run this Docker container on my local computer* → *Existing image*
-`badass/router:latest` → a name → adapters `4` (`2` for the host) → leave the
-start command empty → console type `telnet` → *Finish*.
-
-1. *File → New blank project*, named e.g. `my-P1` — not `P1`, `P2` or `P3`,
-   which `make rebuild` replaces.
-2. Add the nodes: *Browse End Devices* (left toolbar) and drag **badass host**
-   onto the canvas; *Browse Routers* and drag **badass router**.
-3. Rename them — names must carry the login: right-click → *Change hostname*
-   → `host_pzinurov-1` and `routeur_pzinurov`. Do it before starting: the
-   name becomes the container's hostname.
-4. P1 has no links.
-5. ▶ *Start/Resume all nodes*. Both turn green.
-
-## Configure
-
-Double-click `routeur_pzinurov` (or right-click → *Console*) and paste
-`routeur_pzinurov`. The host needs nothing.
-
-Already done in the made project: *File → Open project* → `P1`.
-
-## What to show
+## Useful commands
 
 ```
-host_pzinurov-1  / # ps         /bin/sh, plus GNS3's own console shell - nothing else
-host_pzinurov-1  / # ip addr    no IPv4 address but 127.0.0.1
-
-routeur_pzinurov / # ps         watchfrr, zebra, bgpd, ospfd, isisd (and mgmtd, staticd)
-routeur_pzinurov / # ip addr    no IPv4 address but 127.0.0.1
-routeur_pzinurov / # vtysh -c "show daemons"
-routeur_pzinurov / # vtysh -c "show running-config"   router bgp 65001, ospf, isis
+host_pzinurov-1  / # ps         only /bin/sh and GNS3's console shell
+host_pzinurov-1  / # ip addr    no IP address except 127.0.0.1
+routeur_pzinurov / # ps         zebra, bgpd, ospfd, isisd running
+routeur_pzinurov / # ip addr    no IP address except 127.0.0.1
+routeur_pzinurov / # vtysh -c "show running-config"    BGP, OSPF and IS-IS configured
 ```
-
-## Save it
-
-■ *Stop all nodes*, then *File → Export portable project* →
-`/badass/P1/P1.gns3project`.

@@ -1,15 +1,11 @@
-# routeur_pzinurov-4  -  leaf / VXLAN endpoint (VTEP) of part 3
+# routeur_pzinurov-4  -  leaf / VXLAN endpoint (VTEP)
 #
-#   routeur_pzinurov-1 (RR) ---- eth2 routeur_pzinurov-4 eth0 ---- host_pzinurov-3
-#                10.1.1.8/30    lo 1.1.1.4
-#
-# Data plane, as in part 2: vxlan10 + br0. Two differences:
+# Data plane: vxlan10 + br0.
 #   local 1.1.1.4   the tunnel starts from the loopback, which OSPF makes
 #                   reachable from every other leaf
-#   nolearning      remote MACs are no longer learned by flooding traffic
-#                   through the tunnel - BGP EVPN tells this router instead
+#   nolearning      BGP EVPN tells this router remote MACs
 #
-# Control plane, BGP EVPN, one session to the route reflector 1.1.1.1:
+# Control plane, BGP EVPN:
 #   route type 3  "I am a VTEP for VNI 10" - sent as soon as vxlan10 exists,
 #                 it tells the others where to send broadcast traffic
 #   route type 2  "MAC xx:xx is behind me" - sent when a host talks on br0
@@ -31,8 +27,6 @@ ip link set eth0 up
 
 # routing setup - FRR. advertise-all-vni: announce every VNI found on this
 # router (vxlan10 -> VNI 10) and the MACs learned behind it.
-# point-to-point on the links between routers: two routers per link need no
-# designated router, so OSPF skips its 40 s election and comes up at once.
 vtysh <<'VTY'
 configure terminal
 interface eth2

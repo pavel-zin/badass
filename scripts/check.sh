@@ -1,14 +1,10 @@
 #!/bin/sh
-# Check the part open in GNS3 - what "make test" runs, in the VM.
+# Test the part open in GNS3
 #
 #   /badass/scripts/check.sh [p1|p2|p3]     no argument: guessed from the nodes
 #
-# Open the project in GNS3 first: its nodes start and configure themselves.
-# This script only LOOKS. It runs commands in the nodes' containers and compares
-# the answers with what the part must show; it never configures anything, so
-# what passes here is exactly what the evaluator will see.
+# The GNS3 project must be opened first.
 #
-# P2: open P2 (static) or P2-multicast - the mode is read from vxlan10.
 
 pass=0 fail=0
 

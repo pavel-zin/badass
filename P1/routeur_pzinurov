@@ -1,10 +1,5 @@
-# routeur_pzinurov  -  the router of part 1
-#
-# The subject wants bgpd, ospfd and the IS-IS engine "active and configured".
-# The image starts them; this file gives each one a minimal configuration:
-# an instance with a router-id (IS-IS: its NET), and nothing else - no
-# interface, no address, no neighbour. "No IP address should be configured
-# by default" still holds: a router-id only names the router inside a protocol.
+# routeur_pzinurov  -  router config
+# Starts and configures bgpd, ospfd and the IS-IS engines
 set -e
 
 vtysh <<'VTY'

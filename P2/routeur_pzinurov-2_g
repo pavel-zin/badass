@@ -1,13 +1,7 @@
-# routeur_pzinurov-2  -  VXLAN endpoint (VTEP) of part 2, MULTICAST mode
+# routeur_pzinurov-2  -  VXLAN endpoint (VTEP), MULTICAST mode
 #
-# Same as routeur_pzinurov-2_s, except for one word on the tunnel line:
-#
-#     static:     remote 10.1.1.1     the peer is written by hand
-#     multicast:  group 239.1.1.1      every router that joins this IP
-#                                      multicast group receives the tunnel's
-#                                      broadcast traffic - no peer list at all
-#
-# That is what makes it "dynamic": a third router would just join the group.
+# multicast:  group 239.1.1.1  every router that joins this
+#                              IP receives the broadcast traffic
 
 set -e
 

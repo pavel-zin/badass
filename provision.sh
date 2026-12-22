@@ -1,8 +1,6 @@
 #!/bin/bash
 # ===========================================================================
-#  BADASS VM - everything the VM needs, top to bottom. Run by "vagrant up";
-#  safe to run again with "vagrant provision". Until the desktop starts, the
-#  VM's screen shows which step it is on.
+#  BADASS VM:
 #
 #   1. kernel modules     VXLAN and bridges, used inside the containers
 #   2. docker             GNS3 builds its nodes out of docker containers
@@ -11,13 +9,11 @@
 #   5. the two images     built from P1/host and P1/router
 #   6. GNS3 settings      GNS3 profile "ready", with the two images registered
 #                         as templates
-#   7. session            screen follows the window; GNS3 in the Applications menu
-#                         opens like make up
-#   8. boot cleanup       remove what GNS3 leaves behind when the VM is
-#                         switched off with a project open
+#   7. session            window resize; GNS3 in the Applications menu
+#   8. boot cleanup       clean GNS3 leftovers
 #
 # The GNS3 projects themselves are unpacked from the exports by
-# scripts/gns3-open.sh, the first time make up opens GNS3.
+# scripts/gns3-open.sh
 # ===========================================================================
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
@@ -25,21 +21,13 @@ APT="apt-get -y -qq -o Dpkg::Options::=--force-confold"
 HOME_DIR=/home/vagrant
 GNS3_CFG=$HOME_DIR/.config/GNS3/2.2
 
-# a package server briefly down (Launchpad answering 503) must not fail the
-# build: apt tries each download up to 10 times
 echo 'Acquire::Retries "10";' > /etc/apt/apt.conf.d/80-badass-retries
-
-# Until the desktop starts, at the end of the first build, the VM's window
-# shows its text screen: the build's progress goes there, over the login
-# prompt. Kernel errors stay off it (dmesg still has them): each time it
-# starts, containerd checks what overlayfs can do and the kernel prints
-# "overlayfs: idmapped layers are currently not supported" - nothing is wrong.
 echo 'kernel.printk = 3 4 1 3' > /etc/sysctl.d/90-badass-console.conf
 sysctl -q -p /etc/sysctl.d/90-badass-console.conf
-show() {    # show LINE...: alone on the VM's screen
+show() {    # show LINE...: on the VM's screen
     { printf '\033[H\033[2J\n  BADASS\n\n'; printf '  %s\n' "$@"; } 2>/dev/null >/dev/tty1 || true
 }
-step() {    # step "N. what": in make up's output, and on the VM's screen
+step() {    # step "N. what": make's output and VM's screen
     echo "==> $1"
     show "Building the VM, step ${1%%.*} of 8:" "${1#*. }" "" \
          "The desktop opens by itself when it is done."
@@ -47,8 +35,16 @@ step() {    # step "N. what": in make up's output, and on the VM's screen
 trap '[ $? = 0 ] || show "The build failed: the terminal you started it from says why."' EXIT
 show "Starting the build..."
 
-apt-get update -qq
-$APT install --no-install-recommends ca-certificates curl gnupg lsb-release \
+# the tools' output goes to a log in the VM: the terminal shows only the
+# steps, and the end of the log if one fails
+LOG=/var/log/badass-build.log
+: > "$LOG"
+quiet() {   # quiet CMD...: CMD, its output in $LOG
+    "$@" >>"$LOG" 2>&1 || { echo "==> failed - the end of $LOG:"; tail -n 20 "$LOG"; return 1; }
+}
+
+quiet apt-get update -qq
+quiet $APT install --no-install-recommends ca-certificates curl gnupg lsb-release \
     software-properties-common
 
 step "1. kernel modules"
@@ -64,16 +60,14 @@ if ! command -v docker >/dev/null; then
     echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.gpg]" \
          "https://download.docker.com/linux/ubuntu $(lsb_release -cs) stable" \
         > /etc/apt/sources.list.d/docker.list
-    apt-get update -qq
-    $APT install docker-ce docker-ce-cli containerd.io
+    quiet apt-get update -qq
+    quiet $APT install docker-ce docker-ce-cli containerd.io
 fi
 usermod -aG docker vagrant
 
 step "3. desktop"
 if ! dpkg -s xfce4-session >/dev/null 2>&1; then
-    # the bento box already ships VirtualBox Guest Additions; installing the
-    # distro's virtualbox-guest-* packages on top would conflict with them
-    $APT install --no-install-recommends xserver-xorg xinit dbus-x11 \
+    quiet $APT install --no-install-recommends xserver-xorg xinit dbus-x11 \
         xfce4 xfce4-session xfce4-panel xfce4-terminal xfdesktop4 thunar mousepad \
         lightdm lightdm-gtk-greeter
 fi
@@ -83,32 +77,27 @@ printf '[Seat:*]\nautologin-user=vagrant\nautologin-user-timeout=0\nuser-session
 groupadd -f autologin
 groupadd -f nopasswdlogin
 usermod -aG autologin,nopasswdlogin vagrant
-systemctl set-default graphical.target
+quiet systemctl set-default graphical.target
 
 step "4. GNS3 and wireshark"
 if ! command -v gns3 >/dev/null; then
-    add-apt-repository -y ppa:gns3/ppa
-    apt-get update -qq
-    # let a normal user run ubridge (GNS3's link plumbing) and capture packets
+    quiet add-apt-repository -y ppa:gns3/ppa
+    quiet apt-get update -qq
     echo "ubridge ubridge/install-setuid boolean true" | debconf-set-selections
     echo "wireshark-common wireshark-common/install-setuid boolean true" | debconf-set-selections
-    $APT install gns3-server gns3-gui ubridge
-    $APT install --no-install-recommends wireshark
+    quiet $APT install gns3-server gns3-gui ubridge
+    quiet $APT install --no-install-recommends wireshark
 fi
 usermod -aG ubridge,wireshark vagrant
 
 step "5. the two docker images (P1)"
-docker build -q -t badass/host   /badass/P1/host
-docker build -q -t badass/router /badass/P1/router
+quiet docker build -t badass/host   /badass/P1/host
+quiet docker build -t badass/router /badass/P1/router
 
 step "6. GNS3 settings and templates"
 # GNS3 profile "ready": its own settings, templates, server port (3081) and
 # projects folder (~/GNS3/ready, filled by scripts/gns3-open.sh).
-#
-# GNS3 rewrites these files itself when it exits, so they are only written
-# when they do not exist yet - a re-provision never undoes your own changes.
-# Consoles: GNS3 defaults to xterm/gnome-terminal and never picks
-# xfce4-terminal by itself - neither of the others is installed here.
+# Changes console to xfce4-terminal.
 PROFILE=$GNS3_CFG/profiles/ready PROJECTS=$HOME_DIR/GNS3/ready PORT=3081
 mkdir -p "$PROFILE" "$PROJECTS" "$HOME_DIR/GNS3/images"
 [ -f "$PROFILE/gns3_gui.conf" ] || cat > "$PROFILE/gns3_gui.conf" <<JSON
@@ -135,8 +124,7 @@ mkdir -p "$PROFILE" "$PROJECTS" "$HOME_DIR/GNS3/images"
     "version": "2.2.55"
 }
 JSON
-# Write the full server profile on first boot. The partial profile left
-# GNS3 waiting for the local server in a fresh VM.
+# Write the full server profile on first boot.
 if [ ! -f "$PROFILE/gns3_server.conf" ]; then
     (
         umask 077
@@ -221,10 +209,7 @@ fi
 JSON
 
 step "7. session: screen size, no screen blanking, GNS3 in the menu"
-# The box's Guest Additions start the clipboard sharing themselves. They also
-# pass the VM window's size to the VM as the screen's preferred mode, but
-# nothing applies it - the screen stays 800x600. This applies it, so the
-# screen follows the window.
+# Window resizing
 cat > /usr/local/bin/badass-autoresize <<'SH'
 #!/bin/sh
 while sleep 1; do
@@ -240,8 +225,6 @@ Type=Application
 Name=BADASS session
 Exec=sh -c "xset s off; xset -dpms; exec badass-autoresize"
 DESKTOP
-# GNS3 is not opened at login: "make up" opens it. The Applications menu's
-# GNS3 does the same (started bare, GNS3 would open on its project dialog).
 mkdir -p "$HOME_DIR/.local/share/applications"
 printf '%s\n' "[Desktop Entry]" "Type=Application" "Name=GNS3" "Comment=BADASS: P1, P2 and P3" \
     "Exec=/badass/scripts/gns3-open.sh" "Icon=gns3" "Categories=Network;" \
@@ -249,10 +232,7 @@ printf '%s\n' "[Desktop Entry]" "Type=Application" "Name=GNS3" "Comment=BADASS: 
 chown -R vagrant:vagrant "$HOME_DIR/.config" "$HOME_DIR/.local" "$HOME_DIR/GNS3"
 
 step "8. boot cleanup"
-# GNS3 creates a node's container when a project opens and deletes it when the
-# project closes - always under the same name. Switch the VM off with a project
-# open and the containers stay, so the next open fails with "409 Conflict ...
-# container name is already in use". At boot nothing can be using them yet.
+# Clean GNS3 leftovers from the previous run
 cat > /etc/systemd/system/gns3-cleanup.service <<'UNIT'
 [Unit]
 Description=Remove GNS3 containers and pid files left by an unclean shutdown
@@ -268,10 +248,8 @@ ExecStart=/bin/sh -c 'docker ps -aq --filter name=GNS3. | xargs -r docker rm -f;
 WantedBy=multi-user.target
 UNIT
 systemctl daemon-reload
-systemctl enable gns3-cleanup.service
+quiet systemctl enable gns3-cleanup.service
 
-# On the first build the desktop was installed after boot, so nothing has
-# started it yet; later boots start it by themselves.
 show "Starting the desktop..."
 systemctl is-active -q lightdm || systemctl start lightdm
 
