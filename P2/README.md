@@ -10,6 +10,8 @@
            └──────────── vxlan10 · VNI 10 · UDP 4789 ─────────────────┘
 ```
 
+![P2 in multicast mode, running in GNS3](../img/p2-gns3.png)
+
 The two hosts behave as if they were on one network (30.1.1.0/24), although
 the routers' network (10.1.1.0/24) lies between them.
 
@@ -45,3 +47,8 @@ routeur_pzinurov-1 / # brctl showmacs br0       the other host's MAC, learned th
 
 A Wireshark capture on the link `routeur_pzinurov-1` ↔ `Switch_pzinurov`
 shows the ping packets inside VXLAN (VNI 10, UDP 4789).
+
+In multicast mode, the ARP request before the first ping goes to the group
+`239.1.1.1`. The ping packets then go directly to the other router:
+
+![Wireshark: the ARP request sent to the multicast group 239.1.1.1, then the ping](../img/p2-wireshark.png)

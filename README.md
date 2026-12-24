@@ -20,6 +20,38 @@ is to explore VXLAN and BGP EVPN, in three parts:
   leaves. OSPF connects the routers, and BGP EVPN tells each leaf which MAC
   address is behind which leaf.
 
+![P3 running in GNS3: a spine, three leaves and three hosts](img/p3-gns3.png)
+
+## Output
+
+A ping from `host_pzinurov-1` to `host_pzinurov-2` in P3, captured with
+Wireshark on the link between the spine and the first leaf. The packets of the
+hosts (20.1.1.x) travel inside VXLAN (VNI 10, UDP 4789), between the loopbacks
+of the leaves (1.1.1.x):
+
+![Wireshark: a ping between two hosts inside VXLAN, VNI 10](img/p3-wireshark.png)
+
+`scripts/check.sh`, the checks behind `make test`, with P3 open in GNS3:
+
+```console
+p3:
+  ok    routeur_pzinurov-1: 3 OSPF neighbours Full
+  ok    routeur_pzinurov-1: 3 BGP sessions Established
+  ok    routeur_pzinurov-2: type 3 routes from the three VTEPs
+  ok    routeur_pzinurov-3: type 3 routes from the three VTEPs
+  ok    routeur_pzinurov-4: type 3 routes from the three VTEPs
+  ok    host_pzinurov-1 -> 20.1.1.2
+  ok    host_pzinurov-1 -> 20.1.1.3
+  ok    host_pzinurov-2 -> 20.1.1.1
+  ok    host_pzinurov-2 -> 20.1.1.3
+  ok    host_pzinurov-3 -> 20.1.1.1
+  ok    host_pzinurov-3 -> 20.1.1.2
+  ok    routeur_pzinurov-1: type 2 route for host_pzinurov-1's MAC
+  ok    routeur_pzinurov-1: type 2 route for host_pzinurov-2's MAC
+  ok    routeur_pzinurov-1: type 2 route for host_pzinurov-3's MAC
+14/14 passed
+```
+
 ## Instructions
 
 Requirements: VirtualBox, Vagrant and make. All commands run from the
@@ -46,6 +78,7 @@ mounted at `/badass`.
 | `Makefile` | the commands above |
 | `Vagrantfile`, `provision.sh` | the VM: Ubuntu, XFCE desktop, Docker, GNS3 |
 | `P1/`, `P2/`, `P3/` | one folder per part: node files, GNS3 export, README |
+| `img/` | screenshots for the README files |
 | `scripts/gns3-open.sh` | inside the VM: unpacks the projects and opens GNS3 |
 | `scripts/check.sh` | inside the VM: the checks behind `make test` |
 | `scripts/vbox.sh` | outside the VM: keeps VirtualBox and Vagrant in sync |

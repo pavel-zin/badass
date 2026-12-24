@@ -5,6 +5,8 @@
  image badass/host        image badass/router
 ```
 
+![P1 in GNS3, with the console of the router: zebra, bgpd, ospfd and isisd are running](../img/p1-gns3.png)
+
 P1 provides the two images used by every node in P2 and P3.
 
 | image | content |

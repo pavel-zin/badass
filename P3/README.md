@@ -12,6 +12,8 @@
        20.1.1.1             20.1.1.2             20.1.1.3
 ```
 
+![P3 running in GNS3](../img/p3-gns3.png)
+
 One spine and three leaves. Each leaf is a VXLAN endpoint (VTEP) for VNI 10:
 the bridge `br0` joins the host's port and the tunnel `vxlan10`. The leaves
 find each other automatically:
@@ -52,4 +54,11 @@ host_pzinurov-1    / # ping 20.1.1.2
 
 A Wireshark capture on the link `routeur_pzinurov-1` ↔ `routeur_pzinurov-2`
 shows the ping packets inside VXLAN (VNI 10, UDP 4789), between the
-loopbacks.
+loopbacks:
+
+![Wireshark: a ping between two hosts inside VXLAN, VNI 10](../img/p3-wireshark.png)
+
+When the BGP session of `routeur_pzinurov-2` starts, the same link shows the
+type 2 route that announces the MAC address of `host_pzinurov-1` to the spine:
+
+![Wireshark: a BGP update with an EVPN type 2 route, VNI 10](../img/p3-evpn.png)
